@@ -7,6 +7,12 @@ import router from './router'
 
 import './assets/main.css'
 import 'vue-loading-overlay/dist/css/index.css'
+import '@fontsource/baloo-bhai-2/400.css'
+import '@fontsource/baloo-bhai-2/600.css'
+import '@fontsource/baloo-bhai-2/700.css'
+import '@fontsource/bangers/400.css'
+import '@fortawesome/fontawesome-free/css/all.min.css'
+import 'sweetalert2/dist/sweetalert2.min.css'
 
 import { MotionPlugin } from '@vueuse/motion'
 import VWave from 'v-wave'
