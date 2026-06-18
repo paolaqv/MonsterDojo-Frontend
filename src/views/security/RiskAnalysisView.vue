@@ -89,10 +89,11 @@
               <template v-for="riesgo in riesgosFiltrados" :key="riesgo.id_riesgo">
                 <tr :class="{ 'risk-expanded': expandedRows[riesgo.id_riesgo] }">
                   <td class="activo-cell">
-                    <div class="activo-badge">{{ truncate(riesgo.activo_nombre, 20) || '-' }}</div>
+                    <div class="activo-badge">{{ riesgo.activo_nombre || '-' }}</div>
                   </td>
-                  <td class="amenaza-cell">{{ truncate(riesgo.amenaza, 40) }}</td>
-                  <td class="consecuencia-cell">{{ truncate(riesgo.consecuencia, 45) }}</td>
+                  <td class="amenaza-cell">{{ riesgo.amenaza }}</td>
+                  <td class="consecuencia-cell">{{ riesgo.consecuencia }}</td>
+                  
                   <td class="center">{{ riesgo.probabilidad }}</td>
                   <td class="center">{{ riesgo.impacto }}</td>
                   <td class="center"><strong>{{ riesgo.riesgo_inherente }}</strong></td>
@@ -128,7 +129,7 @@
                   <td colspan="10" class="mitigaciones-cell">
                     <div class="mitigaciones-wrapper">
                       <div class="mitigaciones-title">
-                        <span>📋 Mitigaciones para: {{ truncate(riesgo.amenaza, 50) }}</span>
+                        <span>📋 Mitigaciones para: {{ riesgo.amenaza }}</span>
                         <button class="close-mitig" @click="toggleMitigaciones(riesgo.id_riesgo)">✕</button>
                       </div>
                       <table class="mitigaciones-table">
@@ -147,7 +148,7 @@
                         </thead>
                         <tbody>
                           <tr v-for="mit in mitigaciones[riesgo.id_riesgo]" :key="mit.id_mitigacion">
-                            <td>{{ truncate(mit.control_implementado, 50) }}</td>
+                            <td class="control-cell">{{ mit.control_implementado }}</td>
                             <td class="center"><span class="tipo-badge">{{ mit.tipo || '-' }}</span></td>
                             <td class="center"><span class="nivel-badge">{{ mit.nivel || '-' }}</span></td>
                             <td class="center">{{ mit.frecuencia || '-' }}</td>
@@ -217,7 +218,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import Swal from 'sweetalert2'
 
-import '@/assets/css/adminpanel.css' // <-- ¡ESTA ES LA LÍNEA MÁGICA QUE ARREGLA EL SOLAPAMIENTO!
+import '@/assets/css/adminpanel.css'
 
 import StaffNavbar from '@/components/navigation/StaffNavbar.vue'
 import StaffOptionsPanel from '@/components/navigation/StaffOptionsPanel.vue'
@@ -264,11 +265,6 @@ const riesgosFiltrados = computed(() => {
   
   return filtered
 })
-
-const truncate = (text, maxLength) => {
-  if (!text) return '-'
-  return text.length > maxLength ? text.substring(0, maxLength) + '...' : text
-}
 
 const loadRiesgos = async () => {
   try {
@@ -443,7 +439,6 @@ onMounted(() => {
   font-size: 14px;
 }
 
-/* ESTILOS PARA LOS BOTONES DE LA CABECERA */
 .header-actions {
   display: flex;
   gap: 12px;
@@ -494,7 +489,6 @@ onMounted(() => {
   box-shadow: 0 4px 12px rgba(212,134,0,0.3);
 }
 
-/* Stats Cards */
 .stats-cards {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -541,7 +535,6 @@ onMounted(() => {
 .stat-card.alto .stat-value { color: #dc3545; }
 .stat-card.moderado .stat-value { color: #ffc107; }
 
-/* Table Toolbar */
 .table-toolbar {
   display: flex;
   justify-content: space-between;
@@ -595,7 +588,6 @@ onMounted(() => {
   color: white;
 }
 
-/* Tabla */
 .risk-table-container {
   background: white;
   border-radius: 24px;
@@ -612,6 +604,35 @@ onMounted(() => {
 .risk-table td {
   padding: 16px 14px;
   border-bottom: 1px solid #efefef;
+  vertical-align: middle; /* Alineación al centro para que todo encaje bonito */
+}
+
+/* CLASES NUEVAS PARA EL CONTROL DEL TEXTO (OPCIÓN B) */
+.activo-cell, .amenaza-cell, .consecuencia-cell, .control-cell {
+  white-space: normal; /* Permite que el texto baje de línea */
+  word-wrap: break-word; /* Evita que una palabra muy larga rompa la tabla */
+  line-height: 1.4; /* Mejora la lectura de párrafos */
+}
+
+/* Forzamos anchos máximos para que la tabla no se haga infinita a los lados */
+.activo-cell {
+  min-width: 140px;
+  max-width: 200px;
+}
+
+.amenaza-cell {
+  min-width: 200px;
+  max-width: 320px;
+}
+
+.consecuencia-cell {
+  min-width: 200px;
+  max-width: 320px;
+}
+
+.control-cell {
+  min-width: 250px;
+  max-width: 400px;
 }
 
 .risk-table th {
@@ -629,8 +650,8 @@ onMounted(() => {
 
 .activo-badge {
   background: #e8edf5;
-  padding: 4px 10px;
-  border-radius: 20px;
+  padding: 6px 12px;
+  border-radius: 12px;
   font-size: 12px;
   font-weight: 500;
   display: inline-block;
@@ -641,6 +662,7 @@ onMounted(() => {
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap; /* Los badges no deben saltar de línea */
 }
 
 .nivel-bajo { background: #d4edda; color: #155724; }
@@ -653,7 +675,6 @@ onMounted(() => {
 .tratamiento-compartir { background: #17a2b8; color: white; }
 .tratamiento-aceptar { background: #28a745; color: white; }
 
-/* Botones de acción */
 .mitig-buttons {
   display: flex;
   align-items: center;
@@ -710,7 +731,6 @@ onMounted(() => {
 .action-btn.delete:hover { background: #f8d7da; }
 .action-btn.dashboard:hover { background: #fff3cd; }
 
-/* Mitigaciones expandibles */
 .mitigaciones-expand {
   background: #f9fafb;
 }
@@ -797,6 +817,18 @@ onMounted(() => {
   
   .risk-table {
     min-width: 1000px;
+  }
+}
+
+@media (max-width: 768px) {
+  .header-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  
+  .secondary-btn, .primary-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

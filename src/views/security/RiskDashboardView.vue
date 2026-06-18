@@ -1,4 +1,3 @@
-<!-- src/views/security/RiskDashboardView.vue -->
 <template>
   <div>
     <StaffNavbar homeRoute="/panel-seguridad" profileRoute="/perfil_admin" />
@@ -7,49 +6,11 @@
       <StaffOptionsPanel profileRoute="/perfil_admin" />
 
       <div class="security-content-wrap">
-
-        <div v-if="cargando" class="loader-container">
-          <div class="spinner"></div>
-          <p>Cargando matriz de riesgos...</p>
-        </div>
-
         <div class="dashboard-header">
-          <h2>🔥 Matriz de Calor - Análisis de Riesgos</h2>
-          <button v-wave class="secondary-btn" @click="goBack">← Volver a lista</button>
+          <h2>🔥 Dashboard y Matriz de Riesgos</h2>
+          <button v-wave class="secondary-btn" @click="goBack">← Volver al Análisis</button>
         </div>
 
-        <!-- Matriz de Calor 5x5 -->
-<div class="matrix-container">
-  <h3>Matriz de Riesgo (Probabilidad 1-5 vs Impacto 1-5)</h3>
-  <table class="heat-matrix">
-    <thead>
-      <tr>
-        <th>P \ I</th>
-        <th>Impacto 1</th>
-        <th>Impacto 2</th>
-        <th>Impacto 3</th>
-        <th>Impacto 4</th>
-        <th>Impacto 5</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="p in 5" :key="p">
-        <th>Prob. {{ p }}</th>
-        <td v-for="i in 5" :key="i"
-            :class="getCellClassNum(p, i)"
-            :title="`Probabilidad: ${p}, Impacto: ${i} → Nivel: ${getNivelFromValue(p * i)}`"
-            @click="filterByCellNum(p, i)">
-          <div class="cell-content">
-            <span class="nivel">{{ getNivelFromValue(p * i) }}</span>
-            <span class="count">{{ getCountNum(p, i) }}</span>
-          </div>
-        </td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-
-        <!-- Resumen de riesgos -->
         <div class="summary-cards">
           <div class="card">
             <div class="card-icon">📊</div>
@@ -58,56 +19,87 @@
               <p>{{ riesgos.length }}</p>
             </div>
           </div>
-          <div class="card critico">
+          <div class="card extremo">
             <div class="card-icon">⚠️</div>
             <div class="card-info">
-              <h4>Extremos</h4>
+              <h4>Extremos (17-25)</h4>
               <p>{{ contarPorNivel('Extremo') }}</p>
             </div>
           </div>
           <div class="card alto">
             <div class="card-icon">🔴</div>
             <div class="card-info">
-              <h4>Altos</h4>
+              <h4>Altos (10-16)</h4>
               <p>{{ contarPorNivel('Alto') }}</p>
             </div>
           </div>
-          <div class="card medio">
-            <div class="card-icon">🟡</div>
+          <div class="card moderado">
             <div class="card-info">
-              <h4>Moderados</h4>
-              <p>{{ contarPorNivel('Moderado') }}</p>
+              <h4>Moderados (5-9)</h4>
+              <p style="color: #d39e00;">{{ contarPorNivel('Moderado') }}</p>
             </div>
           </div>
           <div class="card bajo">
-            <div class="card-icon">🟢</div>
             <div class="card-info">
-              <h4>Bajos</h4>
-              <p>{{ contarPorNivel('Bajo') }}</p>
+              <h4>Bajos (1-4)</h4>
+              <p style="color: #28a745;">{{ contarPorNivel('Bajo') }}</p>
             </div>
           </div>
         </div>
 
-        <!-- Lista de riesgos filtrada -->
+        <div class="matrix-container">
+          <h3>Matriz de Calor (Probabilidad vs Impacto)</h3>
+          <p class="matrix-subtitle">Haz clic en cualquier cuadrante para filtrar la lista inferior.</p>
+          
+          <div class="matrix-wrapper">
+            <div class="y-axis-label">PROBABILIDAD</div>
+            
+            <table class="heat-matrix">
+              <tbody>
+                <tr v-for="prob in [5, 4, 3, 2, 1]" :key="'p'+prob">
+                  <th class="row-header">{{ prob }}</th>
+                  <td v-for="imp in [1, 2, 3, 4, 5]" :key="'i'+imp"
+                      :class="['cell', `cell-${getNivelColor(prob * imp)}`, { 'active-cell': filtroProbabilidad === prob && filtroImpacto === imp }]"
+                      @click="filterByCell(prob, imp)">
+                    <div class="cell-content">
+                      <span class="count" v-if="getCount(prob, imp) > 0">{{ getCount(prob, imp) }}</span>
+                      <span class="empty-count" v-else>-</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <th></th>
+                  <th class="col-header" v-for="imp in [1, 2, 3, 4, 5]" :key="'h'+imp">{{ imp }}</th>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="x-axis-label">IMPACTO</div>
+        </div>
+
         <div v-if="filteredRiesgos.length > 0" class="filtered-list">
-          <h3>Riesgos en {{ filtroProbabilidad }} / {{ filtroImpacto }}</h3>
+          <div class="filtered-header">
+            <h3>Riesgos detectados (Probabilidad {{ filtroProbabilidad }} × Impacto {{ filtroImpacto }})</h3>
+            <button class="clear-filter" @click="clearFilter">✕ Quitar filtro</button>
+          </div>
           <table class="risk-table">
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>Descripción</th>
-                <th>Estado</th>
+                <th>Activo</th>
+                <th>Amenaza</th>
+                <th>Consecuencia</th>
+                <th>Tratamiento</th>
               </tr>
             </thead>
             <tbody>
-            <tr v-for="riesgo in filteredRiesgos" :key="riesgo.id_riesgo">
-              <td>{{ truncate(riesgo.amenaza, 30) }}</td>
-              <td>{{ truncate(riesgo.consecuencia, 40) }}</td>
-              <td>{{ riesgo.nivel_inherente }}</td>
-            </tr>
+              <tr v-for="riesgo in filteredRiesgos" :key="riesgo.id_riesgo">
+                <td><strong>{{ truncate(riesgo.activo_nombre, 30) }}</strong></td>
+                <td>{{ truncate(riesgo.amenaza, 50) }}</td>
+                <td>{{ truncate(riesgo.consecuencia, 50) }}</td>
+                <td><span class="badge">{{ riesgo.tratamiento }}</span></td>
+              </tr>
             </tbody>
           </table>
-          <button class="clear-filter" @click="clearFilter">Limpiar filtro</button>
         </div>
       </div>
     </div>
@@ -120,72 +112,23 @@ import { useRouter } from 'vue-router'
 import StaffNavbar from '@/components/navigation/StaffNavbar.vue'
 import StaffOptionsPanel from '@/components/navigation/StaffOptionsPanel.vue'
 import { getRiesgos } from '@/services/riesgo.service'
+import '@/assets/css/adminpanel.css'
+
 const router = useRouter()
 const riesgos = ref([])
-const filtroProbabilidad = ref('')
-const filtroImpacto = ref('')
-const cargando = ref(true)
+const filtroProbabilidad = ref(null)
+const filtroImpacto = ref(null)
 
-
-//para la matriz5x5
-const getNivelFromValue = (valor) => {
-  if (valor >= 1 && valor <= 4) return 'Bajo'
-  if (valor >= 5 && valor <= 9) return 'Moderado'
-  if (valor >= 10 && valor <= 16) return 'Alto'
-  if (valor >= 17 && valor <= 25) return 'Extremo'
-  return ''
-}
-
-const getCellClassNum = (p, i) => {
-  const valor = p * i
-  const nivel = getNivelFromValue(valor).toLowerCase()
-  return `cell cell-${nivel}`
-}
-
-const getCountNum = (p, i) => {
-  return riesgos.value.filter(r => r.probabilidad === p && r.impacto === i).length
-}
-
-const filterByCellNum = (p, i) => {
-  filtroProbabilidad.value = p.toString()
-  filtroImpacto.value = i.toString()
-  
-  setTimeout(() => {
-    const filteredList = document.querySelector('.filtered-list')
-    if (filteredList) {
-      filteredList.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, 100)
-}
-//5x5
-
-const nivelMap = {
-  'Baja-Bajo': 'Bajo',
-  'Baja-Medio': 'Bajo',
-  'Baja-Alto': 'Medio',
-  'Media-Bajo': 'Bajo',
-  'Media-Medio': 'Medio',
-  'Media-Alto': 'Alto',
-  'Alta-Bajo': 'Medio',
-  'Alta-Medio': 'Alto',
-  'Alta-Alto': 'Crítico'
-}
-
-const getNivel = (prob, impact) => {
-  const key = `${prob}-${impact}`
-  return nivelMap[key] || 'Medio'
-}
-
-const getCellClass = (prob, impact) => {
-  const nivel = getNivel(prob, impact)
-  return `cell cell-${nivel.toLowerCase()}`
+const getNivelColor = (valor) => {
+  if (valor >= 1 && valor <= 4) return 'bajo'
+  if (valor >= 5 && valor <= 9) return 'moderado'
+  if (valor >= 10 && valor <= 16) return 'alto'
+  if (valor >= 17 && valor <= 25) return 'extremo'
+  return 'bajo'
 }
 
 const getCount = (prob, impact) => {
-  return riesgos.value.filter(r => 
-    r.probabilidad_inherente === prob && 
-    r.impacto_inherente === impact
-  ).length
+  return riesgos.value.filter(r => r.probabilidad === prob && r.impacto === impact).length
 }
 
 const contarPorNivel = (nivel) => {
@@ -194,28 +137,23 @@ const contarPorNivel = (nivel) => {
 
 const filteredRiesgos = computed(() => {
   if (!filtroProbabilidad.value || !filtroImpacto.value) return []
-
-  return riesgos.value.filter(r =>
-    r.probabilidad === Number(filtroProbabilidad.value) &&
-    r.impacto === Number(filtroImpacto.value)
+  return riesgos.value.filter(r => 
+    r.probabilidad === filtroProbabilidad.value && r.impacto === filtroImpacto.value
   )
 })
 
 const filterByCell = (prob, impact) => {
-  filtroProbabilidad.value = prob
-  filtroImpacto.value = impact
-  
-  setTimeout(() => {
-    const filteredList = document.querySelector('.filtered-list')
-    if (filteredList) {
-      filteredList.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, 100)
+  if (filtroProbabilidad.value === prob && filtroImpacto.value === impact) {
+    clearFilter() // Si hace clic en la misma celda, se quita el filtro
+  } else {
+    filtroProbabilidad.value = prob
+    filtroImpacto.value = impact
+  }
 }
 
 const clearFilter = () => {
-  filtroProbabilidad.value = ''
-  filtroImpacto.value = ''
+  filtroProbabilidad.value = null
+  filtroImpacto.value = null
 }
 
 const truncate = (text, maxLength) => {
@@ -228,219 +166,61 @@ const goBack = () => {
 }
 
 onMounted(async () => {
-  cargando.value = true
   try {
     const data = await getRiesgos()
     riesgos.value = data || []
   } catch (error) {
     console.error('Error cargando datos:', error)
-  } finally {
-    cargando.value = false
   }
 })
 </script>
 
 <style scoped>
-.dashboard-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-  gap: 16px;
-}
+.dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+.dashboard-header h2 { color: #192847; margin: 0; }
+.secondary-btn { background: #e0e0e0; color: #333; border: none; padding: 10px 20px; border-radius: 30px; cursor: pointer; font-weight: 600; }
 
-.dashboard-header h2 {
-  color: #192847;
-  margin: 0;
-}
-
-.matrix-container {
-  background: white;
-  border-radius: 20px;
-  padding: 24px;
-  margin-bottom: 30px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-}
-
-.matrix-container h3 {
-  margin-bottom: 20px;
-  color: #192847;
-}
-
-.heat-matrix {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: center;
-}
-
-.heat-matrix th,
-.heat-matrix td {
-  border: 1px solid #ddd;
-  padding: 8px 6px;  
-  width: 14%;        
-  min-width: 70px;
-  border-radius: 8px;
-  transition: all 0.2s;
-}
-
-.heat-matrix th {
-  background: #192847;
-  color: white;
-  font-weight: 600;
-}
-
-.cell {
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-
-.cell:hover {
-  transform: scale(1.02);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  z-index: 1;
-  position: relative;
-}
-
-.cell-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;  
-}
-
-.nivel {
-  font-weight: bold;
-  font-size: 12px;  
-}
-
-.count {
-  font-size: 16px; 
-  font-weight: bold;
-}
-
-.cell-bajo { background: linear-gradient(135deg, #28a745, #20c997); color: #155724; }
-.cell-medio { background: linear-gradient(135deg, #ffc107, #fd7e14); color: #856404; }
-.cell-alto { background: linear-gradient(135deg, #fd7e14, #dc3545); color: white; }
-.cell-crítico { background: linear-gradient(135deg, #dc3545, #6f1d1d); color: white; }
-
-.summary-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 20px;
-  margin-bottom: 30px;
-}
-
-.card {
-  background: white;
-  border-radius: 20px;
-  padding: 20px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(0,0,0,0.12);
-}
-
-.card-icon {
-  font-size: 32px;
-}
-
-.card-info h4 {
-  margin: 0 0 8px 0;
-  font-size: 14px;
-  color: #666;
-}
-
-.card-info p {
-  margin: 0;
-  font-size: 28px;
-  font-weight: bold;
-  color: #192847;
-}
-
-.card.critico .card-info p { color: #721c24; }
+.summary-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-bottom: 30px; }
+.card { background: white; border-radius: 16px; padding: 20px; display: flex; align-items: center; gap: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+.card-icon { font-size: 32px; }
+.card-info h4 { margin: 0 0 4px 0; font-size: 13px; color: #666; }
+.card-info p { margin: 0; font-size: 24px; font-weight: bold; color: #192847; }
+.card.extremo .card-info p { color: #721c24; }
 .card.alto .card-info p { color: #dc3545; }
-.card.medio .card-info p { color: #ffc107; }
-.card.bajo .card-info p { color: #28a745; }
 
-.filtered-list {
-  background: white;
-  border-radius: 20px;
-  padding: 24px;
-  margin-top: 20px;
-}
+.matrix-container { background: white; border-radius: 20px; padding: 32px; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); text-align: center; }
+.matrix-container h3 { margin-bottom: 4px; color: #192847; }
+.matrix-subtitle { color: #666; font-size: 14px; margin-bottom: 24px; }
 
-.filtered-list h3 {
-  margin-bottom: 16px;
-  color: #192847;
-}
+.matrix-wrapper { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.y-axis-label { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: bold; color: #192847; letter-spacing: 4px; }
+.x-axis-label { font-weight: bold; color: #192847; letter-spacing: 4px; margin-top: 16px; }
 
-.risk-table {
-  width: 100%;
-  border-collapse: collapse;
-}
+.heat-matrix { border-collapse: collapse; margin: 0 auto; }
+.row-header, .col-header { padding: 12px; font-weight: bold; color: #192847; width: 40px; height: 40px; }
+.cell { width: 80px; height: 80px; border: 2px solid white; cursor: pointer; transition: all 0.2s; border-radius: 8px; }
+.cell:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 10; position: relative; }
+.active-cell { border: 3px solid #192847; transform: scale(1.05); box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 10; position: relative; }
 
-.risk-table th,
-.risk-table td {
-  padding: 12px;
-  text-align: left;
-  border-bottom: 1px solid #eee;
-}
+.cell-content { display: flex; align-items: center; justify-content: center; height: 100%; }
+.count { font-size: 24px; font-weight: bold; color: #192847; background: rgba(255,255,255,0.7); width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
+.empty-count { opacity: 0.3; }
 
-.risk-table th {
-  background: #f5f5f5;
-}
+/* Escala de colores estandarizada */
+.cell-bajo { background: #d4edda; }
+.cell-moderado { background: #fff3cd; }
+.cell-alto { background: #f8d7da; }
+.cell-extremo { background: #e06a75; }
 
-.clear-filter {
-  margin-top: 16px;
-  background: #e0e0e0;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 20px;
-  cursor: pointer;
-}
+.filtered-list { background: white; border-radius: 20px; padding: 24px; margin-top: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+.filtered-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.filtered-header h3 { color: #192847; margin: 0; }
+.clear-filter { background: #f8d7da; color: #721c24; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: 600; }
 
-.secondary-btn {
-  background: #e0e0e0;
-  color: #333;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 30px;
-  cursor: pointer;
-  font-weight: 600;
-}
+.risk-table { width: 100%; border-collapse: collapse; }
+.risk-table th, .risk-table td { padding: 14px; text-align: left; border-bottom: 1px solid #eee; }
+.risk-table th { background: #f5f5f5; color: #192847; font-size: 13px; text-transform: uppercase; }
+.badge { background: #e8edf5; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #192847; }
 
-/* Loader */
-.loader-container {
-  text-align: center;
-  padding: 60px;
-  background: white;
-  border-radius: 20px;
-  margin-bottom: 30px;
-}
-
-.spinner {
-  width: 50px;
-  height: 50px;
-  border: 5px solid #e0e0e0;
-  border-top: 5px solid #192847;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin: 0 auto 16px;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.loader-container p {
-  color: #666;
-  font-size: 14px;
-}
+@media (max-width: 900px) { .summary-cards { grid-template-columns: repeat(2, 1fr); } .cell { width: 60px; height: 60px; } }
 </style>
