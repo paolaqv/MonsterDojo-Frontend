@@ -6,6 +6,13 @@ export const getMitigaciones = async (riesgoId) => {
   return data
 }
 
+// Trae TODAS las mitigaciones en una sola petición (sin riesgo_id).
+// Se usa para evitar el patrón N+1 al cargar el panel de riesgos.
+export const getAllMitigaciones = async () => {
+  const { data } = await api.get('/risks/mitigaciones/')
+  return data
+}
+
 export const getMitigacion = async (id) => {
   const { data } = await api.get(`/risks/mitigaciones/${id}`)
   return data

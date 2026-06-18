@@ -143,7 +143,9 @@ export const useAuthStore = defineStore('auth', {
     return '/auditoria'
   }
 
-  return '/login'
+  // Usuario autenticado pero sin rol/permisos: pantalla informativa.
+  // Si no hay sesión, se envía al login.
+  return localStorage.getItem('token') ? '/sin-acceso' : '/login'
 
     },
 

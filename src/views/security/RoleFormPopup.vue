@@ -122,7 +122,9 @@ const permissionMap = {
   }
 })
 
-  currentStep.value = 0
+  // Al editar, abrir directamente en "Accesos": los datos básicos ya existen
+  // y el ID es de solo lectura, por lo que no debe forzarse un paso previo.
+  currentStep.value = props.isEditing ? 1 : 0
 }
 
 watch(
@@ -131,36 +133,6 @@ watch(
     if (value) applyRoleData()
   }
 )
-
-watch(() => roleForm.accesos.gestionarPoliticaContrasenas, (value) => {
-  if (value) roleForm.accesos.verPoliticaContrasenas = true
-})
-
-watch(() => roleForm.accesos.gestionarUsuarios, (value) => {
-  if (value) roleForm.accesos.verUsuarios = true
-})
-
-watch(() => roleForm.accesos.gestionarRoles, (value) => {
-  if (value) roleForm.accesos.verUsuarios = true
-})
-
-watch(() => roleForm.accesos.gestionarPedidos, (value) => {
-  if (value) roleForm.accesos.verPedidos = true
-})
-watch(() => roleForm.accesos.gestionarProductos, (value) => {
-  if (value) roleForm.accesos.verProductos = true
-})
-watch(() => roleForm.accesos.gestionarJuegos, (value) => {
-  if (value) roleForm.accesos.verJuegos = true
-})
-watch(() => roleForm.accesos.gestionarMesas, (value) => {
-  if (value) roleForm.accesos.verMesas = true
-})
-watch(() => roleForm.accesos.gestionarReservas, (value) => {
-  if (value) roleForm.accesos.verReservas = true
-             roleForm.accesos.crearReservas = true
-
-})
 
 const selectedAccesses = computed(() => {
   const labels = []
@@ -321,6 +293,24 @@ const prevStep = () => {
   if (currentStep.value > 0) currentStep.value--
 }
 
+const goToStep = (index) => {
+  if (index === currentStep.value) return
+  // Retroceder siempre está permitido.
+  if (index < currentStep.value) {
+    currentStep.value = index
+    return
+  }
+  // En edición el rol ya tiene datos válidos: navegación libre.
+  if (props.isEditing) {
+    currentStep.value = index
+    return
+  }
+  // En creación, solo avanzar si los pasos previos están completos.
+  if (index >= 1 && (!roleForm.id_rol.trim() || !roleForm.nombre.trim())) return
+  if (index >= 2 && !Object.values(roleForm.accesos).some(Boolean)) return
+  currentStep.value = index
+}
+
 const closePopup = () => {
   resetForm()
   emit('close')
@@ -363,17 +353,32 @@ const saveRole = () => {
       </div>
 
       <div class="role-stepper role-stepper-enhanced">
-        <div class="role-step" :class="{ active: currentStep.value === 0, done: currentStep.value > 0 }">
+        <div
+          class="role-step"
+          style="cursor: pointer"
+          :class="{ active: currentStep.value === 0, done: currentStep.value > 0 }"
+          @click="goToStep(0)"
+        >
           <span>1</span>
           <p>Datos básicos</p>
         </div>
         <div class="role-step-line" :class="{ active: currentStep.value > 0 }"></div>
-        <div class="role-step" :class="{ active: currentStep.value === 1, done: currentStep.value > 1 }">
+        <div
+          class="role-step"
+          style="cursor: pointer"
+          :class="{ active: currentStep.value === 1, done: currentStep.value > 1 }"
+          @click="goToStep(1)"
+        >
           <span>2</span>
           <p>Accesos</p>
         </div>
         <div class="role-step-line" :class="{ active: currentStep.value > 1 }"></div>
-        <div class="role-step" :class="{ active: currentStep.value === 2 }">
+        <div
+          class="role-step"
+          style="cursor: pointer"
+          :class="{ active: currentStep.value === 2 }"
+          @click="goToStep(2)"
+        >
           <span>3</span>
           <p>Resumen</p>
         </div>
@@ -395,8 +400,16 @@ const saveRole = () => {
                 v-model="roleForm.id_rol"
                 type="text"
                 :readonly="isEditing"
+                :disabled="isEditing"
                 placeholder="Ej: encargadoSeguridad"
+                :style="isEditing ? 'background:#eef1f6; color:#6b7280; cursor:not-allowed;' : ''"
               />
+              <p
+                v-if="isEditing"
+                style="margin-top:6px; font-size:0.8rem; color:#6b7280;"
+              >
+                El ID del rol no se puede modificar una vez creado.
+              </p>
             </div>
 
             <div class="form-group">
@@ -471,7 +484,7 @@ const saveRole = () => {
                 :class="{ active: moduleIsActive('auditoria') }"
               >
                 <div class="permission-card-head">
-                  <ShieldCheck :size="18" />
+                  <ScrollText :size="18" />
                   <h4>Auditoría</h4>
                 </div>
                 <p class="permission-description">
@@ -495,6 +508,10 @@ const saveRole = () => {
                 <p class="permission-description">
                   Consulta y administración de reglas de seguridad para contraseñas.
                 </p>
+                <label>
+                  <input v-model="roleForm.accesos.verPoliticaContrasenas" type="checkbox" />
+                  Ver política de contraseñas
+                </label>
                 <label>
                   <input v-model="roleForm.accesos.gestionarPoliticaContrasenas" type="checkbox" />
                   Gestionar política de contraseñas
@@ -571,45 +588,6 @@ const saveRole = () => {
                 <label>
                 <input v-model="roleForm.accesos.crearReservas" type="checkbox" />Crear reservas</label>
                 <label><input v-model="roleForm.accesos.gestionarReservas" type="checkbox" /> Gestión de reservas</label>
-              </div>
-              <div
-                v-wave
-                class="permission-card interactive-card"
-                :class="{ active: moduleIsActive('auditoria') }"
-              >
-                <div class="permission-card-head">
-                  <ScrollText :size="18" />
-                  <h4>Auditoría</h4>
-                </div>
-                <p class="permission-description">
-                  Consulta de registros y actividades relevantes del sistema.
-                </p>
-                <label>
-                  <input v-model="roleForm.accesos.verAuditoria" type="checkbox" />
-                  Ver auditoría
-                </label>
-              </div>
-
-              <div
-                v-wave
-                class="permission-card interactive-card"
-                :class="{ active: moduleIsActive('politicaContrasenas') }"
-              >
-                <div class="permission-card-head">
-                  <KeyRound :size="18" />
-                  <h4>Política de contraseñas</h4>
-                </div>
-                <p class="permission-description">
-                  Consulta y actualización de las reglas de seguridad de contraseñas.
-                </p>
-                <label>
-                  <input v-model="roleForm.accesos.verPoliticaContrasenas" type="checkbox" />
-                  Ver política de contraseñas
-                </label>
-                <label>
-                  <input v-model="roleForm.accesos.modificarPoliticaContrasenas" type="checkbox" />
-                  Modificar política de contraseñas
-                </label>
               </div>
             </div>
           </div>

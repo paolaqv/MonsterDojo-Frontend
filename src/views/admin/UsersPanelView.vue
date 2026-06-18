@@ -24,6 +24,7 @@ import {
   getRoles,
   updateRole,
 } from '@/services/roles.service'
+import { flushGlobalLoading } from '@/services/globalLoading'
 
 const authStore = useAuthStore()
 const canManageUsers = computed(() => {
@@ -152,6 +153,39 @@ const saveUser = async (userData) => {
   const codigoVerificacion = userData.codigo_verificacion?.trim() || ''
   const correo = userData.correo?.trim().toLowerCase() || ''
 
+  // Expiración de acceso: el formulario entrega un valor "datetime-local" en
+  // hora local; se convierte a ISO UTC para enviarlo al backend.
+  const accesoExpira = !!userData.acceso_expira
+  const fechaExpiracionLocal = String(userData.fecha_expiracion_acceso ?? '').trim()
+  let fechaExpiracionAcceso = null
+
+  if (accesoExpira) {
+    if (!fechaExpiracionLocal) {
+      Swal.fire({
+        title: 'Datos inválidos',
+        text: 'Indica la fecha y hora de expiración del acceso.',
+        icon: 'error',
+        confirmButtonText: 'OK',
+        customClass: { confirmButton: 'swal2-confirm' },
+      })
+      return
+    }
+
+    const parsedExpiracion = new Date(fechaExpiracionLocal)
+    if (Number.isNaN(parsedExpiracion.getTime())) {
+      Swal.fire({
+        title: 'Datos inválidos',
+        text: 'La fecha de expiración del acceso no es válida.',
+        icon: 'error',
+        confirmButtonText: 'OK',
+        customClass: { confirmButton: 'swal2-confirm' },
+      })
+      return
+    }
+
+    fechaExpiracionAcceso = parsedExpiracion.toISOString()
+  }
+
   if (!nombre || nombre.length < 2 || nombre.length > 50 || !nameRegex.test(nombre)) {
     Swal.fire({
       title: 'Datos inválidos',
@@ -172,6 +206,18 @@ const saveUser = async (userData) => {
     Swal.fire({
       title: 'Datos inválidos',
       text: 'El primer apellido debe tener entre 2 y 50 caracteres y contener solo letras.',
+      icon: 'error',
+      confirmButtonText: 'OK',
+      customClass: { confirmButton: 'swal2-confirm' },
+    })
+    return
+  }
+
+  // El segundo apellido es obligatorio al crear; en edición se mantiene opcional.
+  if (!isEditingUser.value && !segundoApellido) {
+    Swal.fire({
+      title: 'Datos inválidos',
+      text: 'El segundo apellido es obligatorio.',
       icon: 'error',
       confirmButtonText: 'OK',
       customClass: { confirmButton: 'swal2-confirm' },
@@ -204,28 +250,22 @@ const saveUser = async (userData) => {
     return
   }
 
-  if (!rolId) {
-    Swal.fire({
-      title: 'Datos inválidos',
-      text: 'Debes seleccionar un rol.',
-      icon: 'error',
-      confirmButtonText: 'OK',
-      customClass: { confirmButton: 'swal2-confirm' },
-    })
-    return
-  }
+  // El rol es opcional tanto al crear como al editar: si no se elige uno, el
+  // usuario queda "Sin rol" (rol mínimo por defecto, sin permisos). Esto permite
+  // quitarle el rol a un usuario existente desde el formulario de edición.
+  if (rolId) {
+    const selectedRole = roles.value.find((role) => role.id_rol === rolId)
 
-  const selectedRole = roles.value.find((role) => role.id_rol === rolId)
-
-  if (!selectedRole || !selectedRole.activo) {
-    Swal.fire({
-      title: 'Rol no válido',
-      text: 'Debes seleccionar un rol activo.',
-      icon: 'error',
-      confirmButtonText: 'OK',
-      customClass: { confirmButton: 'swal2-confirm' },
-    })
-    return
+    if (!selectedRole || !selectedRole.activo) {
+      Swal.fire({
+        title: 'Rol no válido',
+        text: 'Debes seleccionar un rol activo.',
+        icon: 'error',
+        confirmButtonText: 'OK',
+        customClass: { confirmButton: 'swal2-confirm' },
+      })
+      return
+    }
   }
 
   if (isEditingUser.value) {
@@ -271,7 +311,11 @@ const saveUser = async (userData) => {
         segundo_apellido: segundoApellido,
         correo,
         telefono: Number(telefono),
-        rol_id_rol: rolId,
+        // Si no se eligió rol, se envía 'sin_rol' para quitárselo (el backend
+        // rechaza cadena vacía por el patrón/min_length del campo).
+        rol_id_rol: rolId || 'sin_rol',
+        acceso_expira: accesoExpira,
+        fecha_expiracion_acceso: fechaExpiracionAcceso,
       })
     } else {
       await createSecurityUser({
@@ -281,8 +325,10 @@ const saveUser = async (userData) => {
         correo_contacto: correoContacto,
         codigo_verificacion: codigoVerificacion,
         telefono: Number(telefono),
-        rol_id_rol: rolId,
+        rol_id_rol: rolId || null,
         enviar_credenciales: !!userData.enviarCredenciales,
+        acceso_expira: accesoExpira,
+        fecha_expiracion_acceso: fechaExpiracionAcceso,
       })
     }
 
@@ -294,22 +340,39 @@ const saveUser = async (userData) => {
       }
     }
 
-    Swal.fire({
+    const successText = isEditingUser.value
+      ? 'Usuario actualizado correctamente.'
+      : 'Usuario creado correctamente.'
+
+    /*
+     * Cerramos el popup y recargamos la lista ANTES de mostrar el modal de
+     * éxito; luego forzamos el cierre del overlay de carga con
+     * flushGlobalLoading() para que la animación no quede encima del modal.
+     */
+    closeUserPopup()
+    await loadUsers()
+    flushGlobalLoading()
+
+    await Swal.fire({
       title: '¡Éxito!',
-      text: isEditingUser.value
-        ? 'Usuario actualizado correctamente.'
-        : 'Usuario creado correctamente.',
+      text: successText,
       icon: 'success',
       confirmButtonText: 'OK',
       customClass: { confirmButton: 'swal2-confirm' },
     })
-
-    closeUserPopup()
-    await loadUsers()
   } catch (error) {
+    // El backend responde { error: { message } }; api.js lo deja resuelto en
+    // error.normalizedMessage para mostrar el mensaje específico.
+    const backendMessage =
+      error?.normalizedMessage ||
+      error?.response?.data?.error?.message ||
+      error?.response?.data?.detail
+
+    flushGlobalLoading()
+
     Swal.fire({
       title: 'Error',
-      text: error?.response?.data?.detail || 'No se pudo guardar el usuario.',
+      text: backendMessage || 'No se pudo guardar el usuario.',
       icon: 'error',
       confirmButtonText: 'OK',
       customClass: { confirmButton: 'swal2-confirm' },
@@ -408,12 +471,17 @@ const saveRole = async (roleData) => {
     const permisos = Object.entries(roleData.accesos)
       .filter(([, value]) => value)
       .map(([key]) => permissionMap[key])
+      .filter(Boolean)
 
     const payload = {
       nombre: roleData.nombre,
       activo: roleData.activo,
       permisos,
     }
+
+    const successText = isEditingRole.value
+      ? 'Rol actualizado correctamente.'
+      : 'Rol creado correctamente.'
 
     if (isEditingRole.value) {
       await updateRole(roleData.id_rol, payload)
@@ -424,21 +492,41 @@ const saveRole = async (roleData) => {
       })
     }
 
-    Swal.fire({
+    /*
+     * Cerramos el popup y refrescamos datos (en paralelo para que sea más
+     * rápido). Luego forzamos el cierre del overlay global de carga con
+     * flushGlobalLoading() ANTES de mostrar el mensaje de éxito, para que la
+     * animación de carga no quede solapada por encima del modal.
+     */
+    closeRolePopup()
+    await Promise.all([loadRoles(), authStore.refreshCurrentUser()])
+    flushGlobalLoading()
+
+    await Swal.fire({
       title: '¡Éxito!',
-      text: isEditingRole.value ? 'Rol actualizado correctamente.' : 'Rol creado correctamente.',
+      text: successText,
       icon: 'success',
       confirmButtonText: 'OK',
       customClass: { confirmButton: 'swal2-confirm' },
     })
-
-    closeRolePopup()
-    await loadRoles()
-    await authStore.refreshCurrentUser()
   } catch (error) {
+    // El backend responde { error: { message } } (no "detail"); api.js deja el
+    // texto ya resuelto en error.normalizedMessage. Así se muestra el mensaje
+    // específico, p. ej. "Ya existe un rol con los mismos accesos...".
+    const backendMessage =
+      error?.normalizedMessage ||
+      error?.response?.data?.error?.message ||
+      error?.response?.data?.detail ||
+      ''
+
+    // Título más claro cuando el problema es un rol con accesos duplicados.
+    const esRolDuplicado = /mismos accesos|duplicad/i.test(backendMessage)
+
+    flushGlobalLoading()
+
     Swal.fire({
-      title: 'Error',
-      text: error?.response?.data?.detail || 'No se pudo guardar el rol.',
+      title: esRolDuplicado ? 'Rol duplicado' : 'Error',
+      text: backendMessage || 'No se pudo guardar el rol.',
       icon: 'error',
       confirmButtonText: 'OK',
       customClass: { confirmButton: 'swal2-confirm' },
@@ -555,10 +643,18 @@ const loadRoles = async () => {
   }
 }
 
-onMounted(async() => {
-  await authStore.refreshCurrentUser()
-  await loadUsers()
-  await loadRoles()
+onMounted(async () => {
+  /*
+   * Se cargan en PARALELO (no en cadena). Antes eran 3 viajes secuenciales al
+   * backend remoto (perfil + usuarios + roles), por lo que se sumaba la latencia
+   * de cada uno. Con Promise.all el tiempo de espera es el de la petición más
+   * lenta, no la suma de las tres.
+   */
+  await Promise.all([
+    authStore.refreshCurrentUser(),
+    loadUsers(),
+    loadRoles(),
+  ])
 })
 
 const showEditTab = (n) => {

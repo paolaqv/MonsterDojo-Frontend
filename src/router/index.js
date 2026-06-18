@@ -41,6 +41,7 @@ import ReservationsAdminPanelView from '@/views/reservations/ReservationsAdminPa
 import AuditPanelView from "@/views/security/AuditPanelView.vue"
 import PasswordPolicyView from '@/views/security/PasswordPolicyView.vue'
 import ChangeRequiredPasswordView from '@/views/auth/ChangeRequiredPasswordView.vue'
+import NoRoleView from '@/views/auth/NoRoleView.vue'
 
 const routes = [
   {
@@ -175,6 +176,16 @@ const routes = [
     path: '/change-required-password',
     name: 'change-required-password',
     component: ChangeRequiredPasswordView,
+  },
+  {
+    // Pantalla para usuarios autenticados que aún no tienen un rol con permisos.
+    path: '/sin-acceso',
+    name: 'sin-acceso',
+    component: NoRoleView,
+    beforeEnter: () => {
+      // Solo accesible si hay sesión iniciada; si no, va al login.
+      return localStorage.getItem('token') ? true : '/login'
+    },
   },
 
   // --------- operación ----------
@@ -359,7 +370,10 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to) => {
+  // Vue Router 4: el guard devuelve el resultado de la navegación en lugar de
+  // llamar al callback next() (que está deprecado). Devolver true permite la
+  // navegación; devolver una ruta redirige.
   const authStore = useAuthStore()
   const token = localStorage.getItem('token')
 
@@ -367,29 +381,25 @@ router.beforeEach(async (to, from, next) => {
   const needsPermissions = to.meta?.permissions
 
   if (!needsRoles && !needsPermissions) {
-    next()
-    return
+    return true
   }
 
   if (!token) {
     await authStore.clearSession()
-    next('/login')
-    return
+    return '/login'
   }
 
- if (!authStore.user || !authStore.permissions.length) {
-  try {
-    await authStore.refreshCurrentUser()
-  } catch (error) {
-    await authStore.clearSession()
-    next('/login')
-    return
+  if (!authStore.user || !authStore.permissions.length) {
+    try {
+      await authStore.refreshCurrentUser()
+    } catch (error) {
+      await authStore.clearSession()
+      return '/login'
+    }
   }
-}
 
   if (!authStore.user) {
-    next('/login')
-    return
+    return '/login'
   }
 
   if (to.meta.roles) {
@@ -402,8 +412,7 @@ router.beforeEach(async (to, from, next) => {
         icon: 'warning',
         confirmButtonText: 'OK',
       })
-      next(authStore.getDefaultRouteByRole())
-      return
+      return authStore.getDefaultRouteByRole()
     }
   }
 
@@ -419,12 +428,11 @@ router.beforeEach(async (to, from, next) => {
         icon: 'warning',
         confirmButtonText: 'OK',
       })
-      next(authStore.getDefaultRouteByRole())
-      return
+      return authStore.getDefaultRouteByRole()
     }
   }
 
-  next()
+  return true
 })
 
 export default router

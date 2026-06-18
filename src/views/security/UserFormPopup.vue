@@ -48,6 +48,8 @@ const userForm = reactive({
   telefono: '',
   rol_id_rol: '',
   enviarCredenciales: true,
+  acceso_expira: false,
+  fecha_expiracion_acceso: '',
 })
 
 const verificationLoading = ref(false)
@@ -63,7 +65,20 @@ const errors = reactive({
   correo_contacto: '',
   codigo_verificacion: '',
   rol_id_rol: '',
+  fecha_expiracion_acceso: '',
 })
+
+// Convierte una fecha del backend (TIMESTAMP UTC sin zona) al formato que
+// necesita <input type="datetime-local"> (hora local "YYYY-MM-DDTHH:mm").
+const toDatetimeLocalValue = (value) => {
+  if (!value) return ''
+  const raw = String(value)
+  const hasTz = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)
+  const date = new Date(hasTz ? raw : `${raw}Z`)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
 const sanitize = (value) =>
   (value || '')
     .normalize('NFD')
@@ -101,6 +116,8 @@ const resetForm = () => {
   userForm.telefono = ''
   userForm.rol_id_rol = ''
   userForm.enviarCredenciales = true
+  userForm.acceso_expira = false
+  userForm.fecha_expiracion_acceso = ''
 
   verificationSent.value = false
   correoVerificado.value = false
@@ -125,8 +142,15 @@ const applyUserData = () => {
   userForm.codigo_verificacion = ''
   userForm.telefono = props.userData.telefono ?? ''
   userForm.password = ''
-  userForm.rol_id_rol = props.userData.rol_id_rol || ''
+  // 'sin_rol' es el rol mínimo por defecto (sin permisos); en el formulario se
+  // representa como "Sin rol" (opción de valor vacío), no como una opción real.
+  userForm.rol_id_rol =
+    props.userData.rol_id_rol && props.userData.rol_id_rol !== 'sin_rol'
+      ? props.userData.rol_id_rol
+      : ''
   userForm.enviarCredenciales = true
+  userForm.acceso_expira = props.userData.acceso_expira ?? false
+  userForm.fecha_expiracion_acceso = toDatetimeLocalValue(props.userData.fecha_expiracion_acceso)
   currentStep.value = 0
 
   correoVerificado.value = props.isEditing
@@ -167,7 +191,7 @@ const selectedRoleName = computed(() => {
   return role?.nombre || 'Sin rol'
 })
 const availableRoles = computed(() =>
-  props.roles.filter((role) => role.activo === true)
+  props.roles.filter((role) => role.activo === true && role.id_rol !== 'sin_rol')
 )
 
 const effectiveEmail = computed(() => {
@@ -185,13 +209,15 @@ if (currentStep.value === 0) {
 
   return (
     basicDataOk &&
+    userForm.segundo_apellido.trim() !== '' &&
     userForm.correo_contacto.trim() !== '' &&
     correoVerificado.value
   )
 }
 
 if (currentStep.value === 1) {
-  return userForm.rol_id_rol.trim() !== ''
+  // Rol opcional: el backend asigna un rol mínimo por defecto si no se elige.
+  return true
 }
 
   return true
@@ -228,7 +254,7 @@ const clearErrors = () => {
   errors.rol_id_rol = ''
 }
 
-const validateStepZero = () => {
+const validatePersonalData = () => {
   clearErrors()
 
   let valid = true
@@ -261,14 +287,18 @@ const validateStepZero = () => {
     valid = false
   }
 
-  if (segundoApellido) {
-    if (segundoApellido.length > 50) {
-      errors.segundo_apellido = 'El segundo apellido no debe superar los 50 caracteres.'
-      valid = false
-    } else if (!nameRegex.test(segundoApellido)) {
-      errors.segundo_apellido = 'El segundo apellido solo debe contener letras y espacios.'
+  if (!segundoApellido) {
+    // Obligatorio al crear; en edición se mantiene opcional.
+    if (!props.isEditing) {
+      errors.segundo_apellido = 'El segundo apellido es obligatorio.'
       valid = false
     }
+  } else if (segundoApellido.length > 50) {
+    errors.segundo_apellido = 'El segundo apellido no debe superar los 50 caracteres.'
+    valid = false
+  } else if (!nameRegex.test(segundoApellido)) {
+    errors.segundo_apellido = 'El segundo apellido solo debe contener letras y espacios.'
+    valid = false
   }
 
   if (!telefono) {
@@ -278,12 +308,13 @@ const validateStepZero = () => {
     errors.telefono = 'El teléfono debe tener entre 7 y 10 dígitos numéricos.'
     valid = false
   }
-  if (props.isEditing && correoContacto && !emailRegex.test(correoContacto)) {
-  errors.correo_contacto = 'Ingresa un correo válido.'
-  valid = false
-}
 
-  if (!props.isEditing) {
+  if (props.isEditing) {
+    if (correoContacto && !emailRegex.test(correoContacto)) {
+      errors.correo_contacto = 'Ingresa un correo válido.'
+      valid = false
+    }
+  } else {
     if (!correoContacto) {
       errors.correo_contacto = 'El correo de contacto es obligatorio.'
       valid = false
@@ -291,7 +322,15 @@ const validateStepZero = () => {
       errors.correo_contacto = 'Ingresa un correo válido.'
       valid = false
     }
+  }
 
+  return valid
+}
+
+const validateStepZero = () => {
+  let valid = validatePersonalData()
+
+  if (!props.isEditing) {
     if (!verificationSent.value) {
       errors.correo_contacto = 'Debes enviar el código de verificación.'
       valid = false
@@ -316,37 +355,54 @@ const validateStepZero = () => {
 
 const validateStepOne = () => {
   errors.rol_id_rol = ''
+  errors.fecha_expiracion_acceso = ''
 
-  if (!userForm.rol_id_rol.trim()) {
-    errors.rol_id_rol = 'Debes seleccionar un rol.'
-    return false
+  let valid = true
+
+  // Expiración de acceso: si se activa, la fecha es obligatoria.
+  if (userForm.acceso_expira && !String(userForm.fecha_expiracion_acceso).trim()) {
+    errors.fecha_expiracion_acceso = 'Indica la fecha y hora de expiración del acceso.'
+    valid = false
   }
 
-  const selectedRole = props.roles.find(
-    (role) => role.id_rol === userForm.rol_id_rol
-  )
+  // Rol opcional: si no se elige, el backend asignará un rol mínimo por defecto.
+  if (userForm.rol_id_rol.trim()) {
+    const selectedRole = props.roles.find(
+      (role) => role.id_rol === userForm.rol_id_rol
+    )
 
-  if (!selectedRole || !selectedRole.activo) {
-    errors.rol_id_rol = 'Debes seleccionar un rol activo.'
-    return false
+    if (!selectedRole || !selectedRole.activo) {
+      errors.rol_id_rol = 'El rol seleccionado no es válido o está inactivo.'
+      valid = false
+    }
   }
 
-  return true
+  return valid
 }
+
+const accesoExpiracionResumen = computed(() => {
+  if (!userForm.acceso_expira) return 'Sin expiración'
+  if (!userForm.fecha_expiracion_acceso) return 'Con expiración'
+  const date = new Date(userForm.fecha_expiracion_acceso)
+  if (Number.isNaN(date.getTime())) return 'Con expiración'
+  return date.toLocaleString()
+})
 
 const sendVerificationCode = async () => {
   try {
     verificationError.value = ''
     verificationMessage.value = ''
-userForm.codigo_verificacion = ''
-correoVerificado.value = false
-    const correo = userForm.correo_contacto.trim().toLowerCase()
+    userForm.codigo_verificacion = ''
+    correoVerificado.value = false
 
-if (!emailRegex.test(correo)) {
-  errors.correo_contacto = 'Ingresa un correo válido.'
-  verificationError.value = 'Ingresa un correo real válido.'
-  return
-}
+    // Validar primero todos los datos del usuario: el código de verificación
+    // solo debe enviarse cuando los datos del formulario son correctos.
+    if (!validatePersonalData()) {
+      verificationError.value = 'Corrige los datos del formulario antes de enviar el código.'
+      return
+    }
+
+    const correo = userForm.correo_contacto.trim().toLowerCase()
 
     verificationLoading.value = true
 
@@ -584,19 +640,40 @@ const saveUser = () => {
 
           <div v-show="currentStep.value === 1" class="role-step-panel">
             <div class="form-group">
-              <label>Rol</label>
+              <label>Rol (opcional)</label>
               <select v-model="userForm.rol_id_rol">
-                <option value="">Seleccione un rol</option>
+                <option value="">Sin rol (se asignará después)</option>
                 <option v-for="role in availableRoles" :key="role.id_rol" :value="role.id_rol">
                   {{ role.nombre }} ({{ role.id_rol }})
                 </option>
               </select>
+              <small>
+                Puedes crear el usuario sin rol; quedará sin permisos hasta que le asignes uno más adelante.
+              </small>
               <span v-if="errors.rol_id_rol" class="error-message">
   {{ errors.rol_id_rol }}
 </span>
             </div>
 
 
+
+            <div class="form-group">
+              <label class="checkbox-row">
+                <input v-model="userForm.acceso_expira" type="checkbox" />
+                <span>El acceso de este usuario expira</span>
+              </label>
+              <small>
+                Si lo activas, el usuario no podrá iniciar sesión después de la fecha indicada. Si lo dejas desactivado, el acceso no tiene límite de tiempo.
+              </small>
+            </div>
+
+            <div v-if="userForm.acceso_expira" class="form-group">
+              <label>Fecha y hora de expiración del acceso</label>
+              <input v-model="userForm.fecha_expiracion_acceso" type="datetime-local" />
+              <span v-if="errors.fecha_expiracion_acceso" class="error-message">
+                {{ errors.fecha_expiracion_acceso }}
+              </span>
+            </div>
 
             <label class="checkbox-row">
               <input v-model="userForm.enviarCredenciales" type="checkbox" />
@@ -652,6 +729,14 @@ const saveUser = () => {
                   <span>Rol</span>
                 </div>
                 <strong>{{ selectedRoleName }}</strong>
+              </div>
+
+              <div class="summary-item enhanced-summary-item">
+                <div class="summary-item-left">
+                  <BadgeInfo :size="18" />
+                  <span>Expiración de acceso</span>
+                </div>
+                <strong>{{ accesoExpiracionResumen }}</strong>
               </div>
 
               <div class="summary-item enhanced-summary-item" v-if="!isEditing">

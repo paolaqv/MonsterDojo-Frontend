@@ -134,7 +134,6 @@ const handleLogin = async () => {
     }
 
     const normalizedEmail = correo.value.trim().toLowerCase()
-console.log('RECAPTCHA TOKEN =>', recaptchaToken.value)
     const result = await login({
       correo: normalizedEmail,
       password: password.value,
@@ -182,16 +181,6 @@ console.log('RECAPTCHA TOKEN =>', recaptchaToken.value)
     errorMessage.value = detail
     await resetRecaptcha()
   }
-  const result = await login({
-  correo: normalizedEmail,
-  password: password.value,
-  recaptcha_token: recaptchaToken.value,
-})
-
-authStore.setSession(result)
-authStore.startAutoRefresh()
-
-router.push(authStore.getDefaultRouteByRole())
 }
 </script>
 

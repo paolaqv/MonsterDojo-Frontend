@@ -471,9 +471,35 @@ const getErrorMessage = (error, fallback) =>
   fallback
 
 const sendVerificationCode = async () => {
+  // Validar primero todos los datos del formulario: el código de verificación
+  // solo debe enviarse cuando los datos ingresados son correctos.
   touched.value.correo = true
+  touched.value.nombre = true
+  touched.value.primer_apellido = true
+  touched.value.telefono = true
+  touched.value.password = true
+  touched.value.confirmPassword = true
 
-  if (!validateCorreo(true)) {
+  const validCorreo = validateCorreo(true)
+  const validNombre = validateNombre(true)
+  const validPrimerApellido = validatePrimerApellido(true)
+  const validSegundoApellido = validateSegundoApellido()
+  const validTelefono = validateTelefono(true)
+  const validPassword = validatePassword(true)
+  const validConfirmPassword = validateConfirmPassword(true)
+
+  if (
+    !(
+      validCorreo &&
+      validNombre &&
+      validPrimerApellido &&
+      validSegundoApellido &&
+      validTelefono &&
+      validPassword &&
+      validConfirmPassword
+    )
+  ) {
+    registerError.value = 'Corrige los datos del formulario antes de enviar el código.'
     return
   }
 

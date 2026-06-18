@@ -224,7 +224,7 @@ import StaffOptionsPanel from '@/components/navigation/StaffOptionsPanel.vue'
 import RiskFormPopup from './RiskFormPopup.vue'
 import MitigacionFormPopup from './MitigacionFormPopup.vue'
 import { getRiesgos, deleteRiesgo } from '@/services/riesgo.service'
-import { getMitigaciones, deleteMitigacion } from '@/services/mitigacion.service'
+import { getMitigaciones, getAllMitigaciones, deleteMitigacion } from '@/services/mitigacion.service'
 
 const router = useRouter()
 const riesgos = ref([])
@@ -291,8 +291,31 @@ const loadMitigacionesForRiesgo = async (riesgoId) => {
 }
 
 const loadAllMitigaciones = async () => {
-  for (const riesgo of riesgos.value) {
-    await loadMitigacionesForRiesgo(riesgo.id_riesgo)
+  // Una sola petición trae todas las mitigaciones; luego se agrupan por
+  // riesgo en el cliente. Esto reemplaza el patrón N+1 (una petición por
+  // riesgo) que saturaba el backend y ralentizaba el sistema.
+  try {
+    const data = await getAllMitigaciones()
+
+    const grouped = {}
+    for (const mit of data || []) {
+      const rid = mit.riesgo_id_riesgo
+      if (!grouped[rid]) grouped[rid] = []
+      grouped[rid].push(mit)
+    }
+
+    const nextMitigaciones = {}
+    const nextCounts = {}
+    for (const riesgo of riesgos.value) {
+      const list = grouped[riesgo.id_riesgo] || []
+      nextMitigaciones[riesgo.id_riesgo] = list
+      nextCounts[riesgo.id_riesgo] = list.length
+    }
+
+    mitigaciones.value = nextMitigaciones
+    mitigacionesCount.value = nextCounts
+  } catch (error) {
+    console.error('Error cargando mitigaciones:', error)
   }
 }
 

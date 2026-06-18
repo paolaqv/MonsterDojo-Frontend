@@ -60,11 +60,9 @@ const closeMenu = () => {
       <div class="card">
         <img :src="food1" alt="Bebidas preparadas">
         <div class="details">
-          <center>
-            <div class="details-sub">
-              <h5>Bebidas preparadas</h5>
-            </div>
-          </center>
+          <div class="details-sub">
+            <h5>Bebidas preparadas</h5>
+          </div>
         </div>
       </div>
 

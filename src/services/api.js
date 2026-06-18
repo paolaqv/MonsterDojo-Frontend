@@ -90,11 +90,18 @@ api.interceptors.response.use(
       requestUrl.includes('/auth/email-verification/request') ||
       requestUrl.includes('/auth/email-verification/confirm')
 
+    /*
+     * El backend envía el mensaje en error.message (no en detail). Se evalúan
+     * ambas fuentes para detectar un problema real de sesión: token inválido,
+     * token expirado o acceso del usuario expirado por fecha límite.
+     */
+    const sessionProblemText = `${apiMessage} ${detail}`
     const isRealSessionProblem =
-      detail.includes('No se pudo validar la credencial') ||
-      detail.includes('Could not validate credentials') ||
-      detail.includes('Token expirado') ||
-      detail.includes('token expired')
+      sessionProblemText.includes('No se pudo validar la credencial') ||
+      sessionProblemText.includes('Could not validate credentials') ||
+      sessionProblemText.includes('Token expirado') ||
+      sessionProblemText.includes('token expired') ||
+      sessionProblemText.includes('acceso al sistema ha expirado')
 
     if (status === 401 && !isAuthRoute && isRealSessionProblem) {
       const alreadyRedirecting = sessionStorage.getItem(

@@ -6,7 +6,7 @@ let pendingRequests = 0
 let visibleSince = 0
 let hideTimeout = null
 
-const MINIMUM_VISIBLE_TIME = 700
+const MINIMUM_VISIBLE_TIME = 250
 
 export const configureGlobalLoading = (service) => {
   loadingService = service
@@ -43,18 +43,21 @@ export const startGlobalLoading = () => {
       zIndex: 20000,
     },
     {
-      after: h('div', { class: 'global-loading-message' }, [
-        h(
-          'p',
-          { class: 'global-loading-title' },
-          'Verificando permisos y cargando datos'
-        ),
-        h(
-          'p',
-          { class: 'global-loading-description' },
-          'Estamos preparando la información solicitada...'
-        ),
-      ]),
+      // El slot debe ser una FUNCIÓN que devuelve el VNode (slot function),
+      // no el VNode directo; así se evita el warning de Vue/VueLoading.
+      after: () =>
+        h('div', { class: 'global-loading-message' }, [
+          h(
+            'p',
+            { class: 'global-loading-title' },
+            'Verificando permisos y cargando datos'
+          ),
+          h(
+            'p',
+            { class: 'global-loading-description' },
+            'Estamos preparando la información solicitada...'
+          ),
+        ]),
     }
   )
 }
@@ -82,6 +85,26 @@ export const stopGlobalLoading = () => {
       hideTimeout = null
     }
   }, remainingTime)
+}
+
+// Oculta el overlay de inmediato (sin esperar el tiempo mínimo) SOLO cuando ya
+// no hay peticiones pendientes. Se usa antes de mostrar un modal de resultado
+// para que la animación de carga no quede solapada encima del modal.
+export const flushGlobalLoading = () => {
+  if (pendingRequests > 0) {
+    return
+  }
+
+  if (hideTimeout) {
+    clearTimeout(hideTimeout)
+    hideTimeout = null
+  }
+
+  if (loaderInstance) {
+    loaderInstance.hide()
+    loaderInstance = null
+    visibleSince = 0
+  }
 }
 
 export const resetGlobalLoading = () => {
