@@ -17,7 +17,6 @@
       </div>
 
       <div class="popup-body">
-
         <div class="form-section">
           <h4>📝 Control Implementado</h4>
 
@@ -38,81 +37,50 @@
           </div>
 
           <div class="form-row-3">
-            
             <div class="form-group" :class="{ 'error': errors.tipo }">
-              <label>
-                Tipo de Control *
-                <span class="tooltip-icon" title="P: Preventivo, D: Detectivo, C: Correctivo, Di: Disuasivo">ⓘ</span>
-              </label>
+              <label>Tipo de Control *</label>
               <div class="tipo-options">
                 <label :class="{ active: form.tipo === 'P' }">
                   <input type="radio" v-model="form.tipo" value="P" @change="validateTipo" />
-                  <span class="tipo-card">
-                    <strong>P</strong>
-                    <small>Preventivo</small>
-                  </span>
+                  <span class="tipo-card"><strong>P</strong><small>Preventivo</small></span>
                 </label>
                 <label :class="{ active: form.tipo === 'D' }">
                   <input type="radio" v-model="form.tipo" value="D" @change="validateTipo" />
-                  <span class="tipo-card">
-                    <strong>D</strong>
-                    <small>Detectivo</small>
-                  </span>
+                  <span class="tipo-card"><strong>D</strong><small>Detectivo</small></span>
                 </label>
                 <label :class="{ active: form.tipo === 'C' }">
                   <input type="radio" v-model="form.tipo" value="C" @change="validateTipo" />
-                  <span class="tipo-card">
-                    <strong>C</strong>
-                    <small>Correctivo</small>
-                  </span>
+                  <span class="tipo-card"><strong>C</strong><small>Correctivo</small></span>
                 </label>
                 <label :class="{ active: form.tipo === 'Di' }">
                   <input type="radio" v-model="form.tipo" value="Di" @change="validateTipo" />
-                  <span class="tipo-card">
-                    <strong>Di</strong>
-                    <small>Disuasivo</small>
-                  </span>
+                  <span class="tipo-card"><strong>Di</strong><small>Disuasivo</small></span>
                 </label>
               </div>
               <span class="error-message" v-if="errors.tipo">{{ errors.tipo }}</span>
             </div>
 
             <div class="form-group" :class="{ 'error': errors.nivel }">
-              <label>
-                Nivel (A, S, M) *
-                <span class="tooltip-icon" title="A: Automático, S: Semiautomático, M: Manual">ⓘ</span>
-              </label>
+              <label>Nivel (A, S, M) *</label>
               <div class="nivel-options">
                 <label :class="{ active: form.nivel === 'A' }">
                   <input type="radio" v-model="form.nivel" value="A" @change="validateNivel" />
-                  <span class="nivel-card">
-                    <strong>A</strong>
-                    <small>Automático</small>
-                  </span>
+                  <span class="nivel-card"><strong>A</strong><small>Automático</small></span>
                 </label>
                 <label :class="{ active: form.nivel === 'S' }">
                   <input type="radio" v-model="form.nivel" value="S" @change="validateNivel" />
-                  <span class="nivel-card">
-                    <strong>S</strong>
-                    <small>Semiauto</small>
-                  </span>
+                  <span class="nivel-card"><strong>S</strong><small>Semiauto</small></span>
                 </label>
                 <label :class="{ active: form.nivel === 'M' }">
                   <input type="radio" v-model="form.nivel" value="M" @change="validateNivel" />
-                  <span class="nivel-card">
-                    <strong>M</strong>
-                    <small>Manual</small>
-                  </span>
+                  <span class="nivel-card"><strong>M</strong><small>Manual</small></span>
                 </label>
               </div>
               <span class="error-message" v-if="errors.nivel">{{ errors.nivel }}</span>
             </div>
 
             <div class="form-group" :class="{ 'error': errors.frecuencia }">
-              <label>
-                Frecuencia
-                <span class="tooltip-icon" title="D: Diario, S: Semanal, M: Mensual, A: Anual, PT: Por Transacción">ⓘ</span>
-              </label>
+              <label>Frecuencia</label>
               <select v-model="form.frecuencia" @blur="validateFrecuencia">
                 <option value="">Seleccionar</option>
                 <option value="D">Diario (D)</option>
@@ -128,6 +96,14 @@
 
         <div class="form-section">
           <h4>📊 Evaluación del Riesgo Residual</h4>
+          
+          <div class="info-card" v-if="riesgoOriginal" style="margin-bottom: 20px;">
+            <div class="info-icon">ℹ️</div>
+            <div class="info-content">
+              <strong>Recordatorio (Riesgo Original):</strong>
+              <span>Probabilidad: <b>{{ riesgoOriginal.probabilidad }}</b> | Impacto: <b>{{ riesgoOriginal.impacto }}</b></span>
+            </div>
+          </div>
 
           <div class="form-row-2">
             <div class="form-group" :class="{ 'error': errors.probabilidad_residual }">
@@ -188,14 +164,6 @@
                 <span>Nivel Residual:</span>
                 <span :class="`badge nivel-${nivelResidual.toLowerCase()}`">{{ nivelResidual }}</span>
               </div>
-            </div>
-          </div>
-
-          <div class="info-card" v-if="riesgoOriginal">
-            <div class="info-icon">ℹ️</div>
-            <div class="info-content">
-              <strong>Riesgo original:</strong>
-              <span>Probabilidad {{ riesgoOriginal.probabilidad }} × Impacto {{ riesgoOriginal.impacto }} = {{ riesgoOriginal.riesgo_inherente }} ({{ riesgoOriginal.nivel_inherente }})</span>
             </div>
           </div>
         </div>
@@ -277,6 +245,11 @@ const validateProbabilidadResidual = () => {
     errors.probabilidad_residual = 'Seleccione la probabilidad'
     return false
   }
+  // VALIDADOR ESTRICTO DE NEGOCIO
+  if (props.riesgoOriginal && parseInt(form.probabilidad_residual) > props.riesgoOriginal.probabilidad) {
+    errors.probabilidad_residual = `No puede ser mayor a la original (${props.riesgoOriginal.probabilidad})`
+    return false
+  }
   errors.probabilidad_residual = ''
   return true
 }
@@ -284,6 +257,11 @@ const validateProbabilidadResidual = () => {
 const validateImpactoResidual = () => {
   if (!form.impacto_residual) {
     errors.impacto_residual = 'Seleccione el impacto'
+    return false
+  }
+  // VALIDADOR ESTRICTO DE NEGOCIO
+  if (props.riesgoOriginal && parseInt(form.impacto_residual) > props.riesgoOriginal.impacto) {
+    errors.impacto_residual = `No puede ser mayor al original (${props.riesgoOriginal.impacto})`
     return false
   }
   errors.impacto_residual = ''
@@ -358,12 +336,11 @@ const loadMitigacionData = () => {
   }
 }
 
-// AQUÍ ESTÁ LA MAGIA QUE SOLUCIONA EL ERROR
 watch(() => props.show, (value) => {
   if (value) {
     loadMitigacionData()
   }
-}, { immediate: true }) // <-- Obliga al watch a ejecutarse apenas nazca el componente
+}, { immediate: true })
 
 const closePopup = () => {
   emit('close')
@@ -371,12 +348,12 @@ const closePopup = () => {
 
 const saveMitigacion = async () => {
   if (!isValid.value) {
-    Swal.fire('Error', 'Por favor complete todos los campos correctamente', 'warning')
+    Swal.fire('Error', 'Revise las advertencias en rojo', 'warning')
     return
   }
 
   const payload = {
-    riesgo_id_riesgo: form.riesgo_id_riesgo, // Ahora esto sí tendrá el ID correcto
+    riesgo_id_riesgo: form.riesgo_id_riesgo,
     control_implementado: form.control_implementado.trim(),
     tipo: form.tipo,
     nivel: form.nivel,
@@ -404,381 +381,62 @@ const saveMitigacion = async () => {
 </script>
 
 <style scoped>
-.popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 2000;
-}
-
-.popup-container {
-  background: white;
-  border-radius: 28px;
-  width: 90%;
-  max-width: 1200px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
-}
-
-.popup-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 24px 32px;
-  background: linear-gradient(135deg, #192847, #1f3156);
-  color: white;
-  border-radius: 28px 28px 0 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.popup-header-left {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-}
-
-.popup-icon {
-  background: rgba(255,255,255,0.2);
-  width: 56px;
-  height: 56px;
-  border-radius: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-}
-
+.popup-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 2000; }
+.popup-container { background: white; border-radius: 28px; width: 90%; max-width: 1200px; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3); }
+.popup-header { display: flex; justify-content: space-between; align-items: center; padding: 24px 32px; background: linear-gradient(135deg, #192847, #1f3156); color: white; border-radius: 28px 28px 0 0; width: 100%; box-sizing: border-box; }
+.popup-header-left { display: flex; gap: 20px; align-items: center; }
+.popup-icon { background: rgba(255,255,255,0.2); width: 56px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .popup-header h3 { margin: 0; font-size: 22px; }
 .popup-header p { margin: 6px 0 0; font-size: 13px; opacity: 0.8; }
-
-.close-btn {
-  background: none; border: none; font-size: 24px; cursor: pointer; color: white; width: 40px; height: 40px; border-radius: 20px; transition: all 0.2s;
-}
+.close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: white; width: 40px; height: 40px; border-radius: 20px; transition: all 0.2s; }
 .close-btn:hover { background: rgba(255,255,255,0.2); }
-
-.popup-body {
-  padding: 32px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.form-section {
-  margin-bottom: 32px;
-  width: 100%;
-}
-
-.form-section h4 {
-  color: #192847;
-  margin-bottom: 24px;
-  font-size: 18px;
-  padding-bottom: 10px;
-  border-bottom: 2px solid #eee;
-}
-
-.form-group {
-  margin-bottom: 24px;
-  width: 100%;
-  /* Soluciona el error visual donde el texto de error salía en línea */
-  display: block; 
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 10px;
-  font-weight: 600;
-  font-size: 14px;
-  color: #333;
-}
-
-.form-group input,
-.form-group select,
-.form-group textarea {
-  width: 100%;
-  padding: 12px 16px;
-  border: 2px solid #e0e0e0;
-  border-radius: 14px;
-  font-family: inherit;
-  font-size: 14px;
-  transition: all 0.2s;
-  box-sizing: border-box;
-}
-
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
-  outline: none;
-  border-color: #192847;
-  box-shadow: 0 0 0 3px rgba(25,40,71,0.1);
-}
-
-.form-group.error input,
-.form-group.error select,
-.form-group.error textarea {
-  border-color: #dc3545;
-  background: #fff5f5;
-}
-
-.error-message {
-  display: block; /* Asegura que el error baje a la siguiente línea */
-  color: #dc3545;
-  font-size: 12px;
-  margin-top: 8px;
-  font-weight: 600;
-}
-
-.char-counter {
-  text-align: right;
-  font-size: 11px;
-  color: #999;
-  margin-top: 6px;
-}
-
-.tooltip-icon {
-  display: inline-block; width: 18px; height: 18px; background: #e0e0e0; color: #666; border-radius: 50%; font-size: 11px; text-align: center; line-height: 18px; margin-left: 8px; cursor: help;
-}
-
-.form-row-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 32px;
-  margin-bottom: 8px;
-  width: 100%;
-}
-
-.form-row-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
-  margin-bottom: 8px;
-  width: 100%;
-}
-
-/* Opciones distribuidas en Grid */
-.tipo-options {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  width: 100%;
-}
-
-.nivel-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  width: 100%;
-}
-
-.tipo-options label,
-.nivel-options label {
-  margin: 0;
-  cursor: pointer;
-}
-
-.tipo-options input,
-.nivel-options input {
-  display: none;
-}
-
-.tipo-card,
-.nivel-card {
-  display: block;
-  padding: 14px 8px;
-  border: 2px solid #e0e0e0;
-  border-radius: 12px;
-  text-align: center;
-  transition: all 0.2s;
-  cursor: pointer;
-  width: 100%;
-  box-sizing: border-box;
-  background: white;
-}
-
-.tipo-card strong,
-.nivel-card strong {
-  display: block;
-  font-size: 18px;
-  margin-bottom: 4px;
-}
-
-.tipo-card small,
-.nivel-card small {
-  display: block;
-  font-size: 11px;
-  color: #777;
-}
-
-.tipo-options input:checked + .tipo-card,
-.nivel-options input:checked + .nivel-card {
-  border-color: #192847;
-  background: #e8edf5;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0,0,0,0.05);
-}
-
-.scale-input {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.scale-input input[type="range"] {
-  width: 100%;
-  padding: 0;
-}
-
-.scale-labels {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 2px;
-  font-size: 11px;
-  color: #666;
-}
-
-.scale-labels span {
-  flex: 1;
-  text-align: center;
-}
-
-.preview-card {
-  background: linear-gradient(135deg, #e8edf5, #dce3ed);
-  border-radius: 20px;
-  padding: 24px 32px;
-  margin: 24px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.preview-icon {
-  font-size: 40px;
-}
-
-.preview-content {
-  flex: 1;
-  display: flex;
-  justify-content: space-around;
-  gap: 40px;
-}
-
-.preview-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.preview-row span {
-  font-size: 12px;
-  color: #666;
-}
-
-.preview-row strong {
-  font-size: 28px;
-  font-weight: bold;
-  color: #192847;
-}
-
-.info-card {
-  background: #fff8e1;
-  border-radius: 16px;
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-left: 4px solid #ffc107;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.info-icon {
-  font-size: 24px;
-}
-
-.info-content {
-  flex: 1;
-}
-
-.info-content strong {
-  display: block; font-size: 12px; color: #856404; margin-bottom: 6px;
-}
-
-.info-content span {
-  font-size: 13px; color: #333;
-}
-
-.badge {
-  padding: 6px 16px; border-radius: 30px; font-size: 13px; font-weight: 600;
-}
-
+.popup-body { padding: 32px; width: 100%; box-sizing: border-box; }
+.form-section { margin-bottom: 32px; width: 100%; }
+.form-section h4 { color: #192847; margin-bottom: 24px; font-size: 18px; padding-bottom: 10px; border-bottom: 2px solid #eee; }
+.form-group { margin-bottom: 24px; width: 100%; display: block; }
+.form-group label { display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px; color: #333; }
+.form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 14px; font-family: inherit; font-size: 14px; transition: all 0.2s; box-sizing: border-box; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #192847; box-shadow: 0 0 0 3px rgba(25,40,71,0.1); }
+.form-group.error input, .form-group.error select, .form-group.error textarea { border-color: #dc3545; background: #fff5f5; }
+.error-message { display: block; color: #dc3545; font-size: 12px; margin-top: 8px; font-weight: 600; }
+.char-counter { text-align: right; font-size: 11px; color: #999; margin-top: 6px; }
+.tooltip-icon { display: inline-block; width: 18px; height: 18px; background: #e0e0e0; color: #666; border-radius: 50%; font-size: 11px; text-align: center; line-height: 18px; margin-left: 8px; cursor: help; }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-bottom: 8px; width: 100%; }
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 8px; width: 100%; }
+.tipo-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; }
+.nivel-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
+.tipo-options label, .nivel-options label { margin: 0; cursor: pointer; }
+.tipo-options input, .nivel-options input { display: none; }
+.tipo-card, .nivel-card { display: block; padding: 14px 8px; border: 2px solid #e0e0e0; border-radius: 12px; text-align: center; transition: all 0.2s; cursor: pointer; width: 100%; box-sizing: border-box; background: white; }
+.tipo-card strong, .nivel-card strong { display: block; font-size: 18px; margin-bottom: 4px; }
+.tipo-card small, .nivel-card small { display: block; font-size: 11px; color: #777; }
+.tipo-options input:checked + .tipo-card, .nivel-options input:checked + .nivel-card { border-color: #192847; background: #e8edf5; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+.scale-input { display: flex; flex-direction: column; gap: 12px; }
+.scale-input input[type="range"] { width: 100%; padding: 0; }
+.scale-labels { display: flex; justify-content: space-between; padding: 0 2px; font-size: 11px; color: #666; }
+.scale-labels span { flex: 1; text-align: center; }
+.preview-card { background: linear-gradient(135deg, #e8edf5, #dce3ed); border-radius: 20px; padding: 24px 32px; margin: 24px 0; display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; }
+.preview-icon { font-size: 40px; }
+.preview-content { flex: 1; display: flex; justify-content: space-around; gap: 40px; }
+.preview-row { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.preview-row span { font-size: 12px; color: #666; }
+.preview-row strong { font-size: 28px; font-weight: bold; color: #192847; }
+.info-card { background: #fff8e1; border-radius: 16px; padding: 16px 20px; display: flex; align-items: center; gap: 16px; border-left: 4px solid #ffc107; width: 100%; box-sizing: border-box; }
+.info-icon { font-size: 24px; }
+.info-content { flex: 1; }
+.info-content strong { display: block; font-size: 12px; color: #856404; margin-bottom: 6px; }
+.info-content span { font-size: 13px; color: #333; }
+.badge { padding: 6px 16px; border-radius: 30px; font-size: 13px; font-weight: 600; }
 .nivel-bajo { background: #d4edda; color: #155724; }
 .nivel-moderado { background: #fff3cd; color: #856404; }
 .nivel-alto { background: #f8d7da; color: #721c24; }
 .nivel-extremo { background: #721c24; color: white; }
-
-.popup-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 16px;
-  padding: 24px 32px;
-  border-top: 1px solid #e0e0e0;
-  background: #fafafa;
-  border-radius: 0 0 28px 28px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.primary-btn {
-  background: linear-gradient(135deg, #192847, #1f3156);
-  color: white; border: none; padding: 12px 32px; border-radius: 40px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s;
-}
-.primary-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #D48600, #e6a300); transform: translateY(-2px);
-}
-.primary-btn:disabled {
-  opacity: 0.5; cursor: not-allowed;
-}
-
-.secondary-btn {
-  background: #e0e0e0; color: #333; border: none; padding: 12px 32px; border-radius: 40px; cursor: pointer; font-weight: 600; font-size: 14px;
-}
+.popup-footer { display: flex; justify-content: flex-end; gap: 16px; padding: 24px 32px; border-top: 1px solid #e0e0e0; background: #fafafa; border-radius: 0 0 28px 28px; width: 100%; box-sizing: border-box; }
+.primary-btn { background: linear-gradient(135deg, #192847, #1f3156); color: white; border: none; padding: 12px 32px; border-radius: 40px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s; }
+.primary-btn:hover:not(:disabled) { background: linear-gradient(135deg, #D48600, #e6a300); transform: translateY(-2px); }
+.primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.secondary-btn { background: #e0e0e0; color: #333; border: none; padding: 12px 32px; border-radius: 40px; cursor: pointer; font-weight: 600; font-size: 14px; }
 .secondary-btn:hover { background: #ccc; }
-
-@media (max-width: 1100px) {
-  .form-row-3 {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-}
-
-@media (max-width: 900px) {
-  .form-row-2 {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  
-  .preview-content {
-    flex-direction: column;
-    gap: 16px;
-  }
-  
-  .popup-container {
-    max-width: 95%;
-    width: 95%;
-  }
-  
-  .popup-body {
-    padding: 24px 20px;
-  }
-}
+@media (max-width: 1100px) { .form-row-3 { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 900px) { .form-row-2 { grid-template-columns: 1fr; gap: 16px; } .preview-content { flex-direction: column; gap: 16px; } .popup-container { max-width: 95%; width: 95%; } .popup-body { padding: 24px 20px; } }
 </style>
